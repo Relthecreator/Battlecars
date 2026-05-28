@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BattleCars.io - Multiplayer Arena</title>
+    <!-- Tailwind CSS for high-quality dashboard and UI overlay -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for gamer icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #f1f5f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        /* Mobile Joystick Styles */
+        .joystick-zone {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            width: 140px;
+            height: 140px;
+            background: rgba(255, 255, 255, 0.7);
+            border: 2px solid rgba(239, 68, 68, 0.5);
+            backdrop-filter: blur(8px);
+            border-radius: 50%;
+            touch-action: none;
+            z-index: 20;
+            display: none; /* Auto-detected for mobile */
+            justify-content: center;
+            align-items: center;
+        }
+        .joystick-handle {
+            width: 55px;
+            height: 55px;
+            background: radial-gradient(circle, #ef4444 0%, #991b1b 100%);
+            box-shadow: 0 0 20px #ef4444;
+            border-radius: 50%;
+            transition: transform 0.05s ease-out;
+        }
+        .fire-btn-zone {
+            position: absolute;
+            bottom: 50px;
+            right: 40px;
+            width: 95px;
+            height: 95px;
+            background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.7);
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            z-index: 20;
+            display: none;
+            touch-action: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .fire-btn-zone:active {
+            transform: scale(0.9);
+        }
+        /* Disable touch zoom */
+        * {
+            touch-action: manipulation;
+        }
+    </style>
+</head>
+<body class="text-slate-800 select-none overflow-hidden bg-slate-100">
+
+    <!-- 3D Canvas rendering container -->
+    <div id="canvas-container"></div>
+
+    <!-- MAIN MENU & VECHICLE SELECT OVERLAY (Premium Light Theme) -->
+    <div id="lobby-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-slate-100 to-zinc-200 p-4 text-center overflow-y-auto">
+        <!-- Background decorative grid effect -->
+        <div class="absolute inset-0 bg-[linear-gradient(to_right,#cbd5e1_1px,transparent_1px),linear-gradient(to_bottom,#cbd5e1_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-40"></div>
+       
+        <div class="relative z-10 max-w-4xl w-full flex flex-col items-center py-6">
+            <h1 class="text-6xl md:text-8xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500 drop-shadow-[0_4px_12px_rgba(239,68,68,0.25)] italic uppercase mb-1">
+                BATTLECARS.IO
+            </h1>
+            <p class="text-slate-600 text-sm md:text-base mb-6 tracking-widest uppercase font-bold flex items-center gap-2">
+                <i class="fa-solid fa-microchip text-red-500 mr-1 animate-pulse"></i> Tactical Ammo Mode • Live Music • Lighter Cyber Ground
+            </p>
+
+            <!-- Name Input (Prioritized for personalization) -->
+            <div class="mb-6 w-full max-w-md bg-white/80 p-5 rounded-2xl border border-slate-300 shadow-xl backdrop-blur-md">
+                <label class="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Create Your Nickname</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                        <i class="fa-solid fa-user-tag text-lg text-red-500"></i>
+                    </span>
+                    <input type="text" id="player-name-input" maxlength="12" value="ScrapRacer"
+                        class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl py-3.5 px-12 text-slate-800 font-extrabold text-lg text-center placeholder-slate-400 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10 transition-all">
+                </div>
+            </div>
+
+            <!-- Vehicle Options Selection Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full mb-8">
+                <!-- Vehicle Card 1 -->
+                <button onclick="selectVehicle('speedster')" id="card-speedster" class="vehicle-card flex flex-col items-center p-5 bg-white/80 border-2 border-red-500 rounded-xl hover:border-red-400 transition-all transform hover:-translate-y-1 group relative overflow-hidden shadow-lg">
+                    <div class="absolute top-0 right-0 bg-red-600 text-white text-[10px] uppercase font-bold px-3 py-1 rounded-bl-lg shadow">Top agility</div>
+                    <div class="w-20 h-12 bg-gradient-to-r from-red-600 to-orange-500 rounded-lg flex items-center justify-center mb-3 shadow-[0_4px_10px_rgba(239,68,68,0.2)]">
+                        <i class="fa-solid fa-bolt text-2xl text-white"></i>
+                    </div>
+                    <h3 class="font-bold text-xl text-slate-800 tracking-wide">Wasp Speedster</h3>
+                    <p class="text-xs text-slate-500 mt-1 mb-4">Insane acceleration and steering, but lighter mass in collisions.</p>
+                    <div class="w-full space-y-1.5 text-xs">
+                        <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="text-red-500 font-bold">★★★★★</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Armor</span><span class="text-blue-500 font-bold">★★☆☆☆</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Ram Weight</span><span class="text-yellow-600 font-bold">★★☆☆☆</span></div>
+                    </div>
+                </button>
+
+                <!-- Vehicle Card 2 -->
+                <button onclick="selectVehicle('monster')" id="card-monster" class="vehicle-card flex flex-col items-center p-5 bg-white/40 border-2 border-slate-200 rounded-xl hover:border-red-400 transition-all transform hover:-translate-y-1 group shadow-md">
+                    <div class="w-20 h-12 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg flex items-center justify-center mb-3 shadow-[0_4px_10px_rgba(147,51,234,0.2)]">
+                        <i class="fa-solid fa-truck text-2xl text-white"></i>
+                    </div>
+                    <h3 class="font-bold text-xl text-slate-800 tracking-wide">Heavy Goliath</h3>
+                    <p class="text-xs text-slate-500 mt-1 mb-4">Slow steering, but has extreme ram damage and pushes other cars easily.</p>
+                    <div class="w-full space-y-1.5 text-xs">
+                        <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="text-red-500 font-bold">★★★☆☆</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Armor</span><span class="text-blue-500 font-bold">★★★★★</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Ram Weight</span><span class="text-yellow-600 font-bold">★★★★★</span></div>
+                    </div>
+                </button>
+
+                <!-- Vehicle Card 3 -->
+                <button onclick="selectVehicle('buggy')" id="card-buggy" class="vehicle-card flex flex-col items-center p-5 bg-white/40 border-2 border-slate-200 rounded-xl hover:border-red-400 transition-all transform hover:-translate-y-1 group shadow-md">
+                    <div class="w-20 h-12 bg-gradient-to-r from-emerald-600 to-cyan-500 rounded-lg flex items-center justify-center mb-3 shadow-[0_4px_10px_rgba(16,185,129,0.2)]">
+                        <i class="fa-solid fa-dharmachakra text-2xl text-white"></i>
+                    </div>
+                    <h3 class="font-bold text-xl text-slate-800 tracking-wide">Desert Marauder</h3>
+                    <p class="text-xs text-slate-500 mt-1 mb-4">Well-balanced buggy optimized for rapid rocket attacks and stability.</p>
+                    <div class="w-full space-y-1.5 text-xs">
+                        <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="text-red-500 font-bold">★★★★☆</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Armor</span><span class="text-blue-500 font-bold">★★★★☆</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Ram Weight</span><span class="text-yellow-600 font-bold">★★★☆☆</span></div>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Enter Button -->
+            <button id="btn-play" class="px-14 py-4.5 bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500 hover:from-red-500 hover:to-yellow-400 text-white font-extrabold text-2xl rounded-full shadow-[0_6px_30px_rgba(239,68,68,0.35)] border-2 border-white/20 transform transition-transform hover:scale-105 active:scale-95 uppercase tracking-wider mb-6">
+                Enter Battle Arena
+            </button>
+
+            <!-- Guide and Keyboard instructions -->
+            <div class="hidden sm:flex space-x-8 text-xs text-slate-500 border-t border-slate-300 pt-5">
+                <div><span class="bg-white text-slate-700 border border-slate-300 px-2 py-1 rounded shadow mr-1 font-bold">W, A, S, D</span> Steering & Acceleration</div>
+                <div><span class="bg-white text-slate-700 border border-slate-300 px-2 py-1 rounded shadow mr-1 font-bold">SPACE</span> Shoot Current weapon</div>
+                <div><span class="bg-white text-slate-700 border border-slate-300 px-2 py-1 rounded shadow font-bold">SHIFT</span> Use Nitro Boost</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN-GAME HEADS-UP DISPLAY Overlay (Sleek Frosted Light Theme) -->
+    <div id="game-hud" class="absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4 hidden">
+       
+        <!-- TOP HUD PANEL -->
+        <div class="flex justify-between items-start w-full">
+            <!-- Health & Fuel stats indicators -->
+            <div class="flex flex-col space-y-2 bg-white/90 p-4 rounded-xl border border-slate-200 backdrop-blur-md pointer-events-auto w-64 shadow-xl text-slate-800">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase text-slate-500"><i class="fa-solid fa-id-card text-red-500 mr-1.5"></i> Pilot:</span>
+                    <span id="hud-player-name" class="text-sm font-extrabold text-red-600">ScrapRacer</span>
+                </div>
+                <!-- Health Bar -->
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-600 mb-0.5">
+                        <span><i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i> Hull integrity</span>
+                        <span id="hud-hp-text" class="text-emerald-600">100%</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden border border-slate-300">
+                        <div id="hud-hp-bar" class="bg-gradient-to-r from-red-500 via-emerald-500 to-emerald-400 h-full transition-all duration-100" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <!-- Ammo Bar / Reload Cooldown -->
+                <div>
+                    <div class="flex justify-between text-[11px] font-bold text-slate-600 mb-0.5">
+                        <span><i class="fa-solid fa-gun text-cyan-600 mr-1"></i> Ammo Counter</span>
+                        <span id="hud-ammo-text" class="text-cyan-600 font-bold">Unlimited Laser</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden border border-slate-300">
+                        <div id="hud-ammo-bar" class="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all duration-100" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AUDIO & LIVE SCOREBOARD -->
+            <div class="flex flex-col space-y-2 pointer-events-auto">
+                <!-- Music Toggle Button -->
+                <button onclick="toggleAudio()" class="bg-white/90 p-2.5 rounded-xl border border-slate-200 backdrop-blur-md shadow-md text-slate-700 hover:text-red-500 active:scale-95 transition-all text-sm font-bold flex items-center justify-center gap-2 self-end mb-1">
+                    <i id="audio-toggle-icon" class="fa-solid fa-volume-high text-red-500"></i> Music: ON
+                </button>
+               
+                <!-- Online Leaderboard -->
+                <div class="flex flex-col space-y-2 bg-white/90 p-4 rounded-xl border border-slate-200 backdrop-blur-md w-64 shadow-xl text-slate-800">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-600"><i class="fa-solid fa-crown mr-1"></i> Arena Leaderboard</span>
+                        <span class="text-[10px] bg-red-100 text-red-600 px-2.5 py-0.5 rounded font-bold uppercase tracking-wide flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-ping"></span> Live Match
+                        </span>
+                    </div>
+                    <!-- Mini Scoreboard rows -->
+                    <div id="hud-leaderboard" class="text-xs space-y-1.5 divide-y divide-slate-100">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER CROSSHAIR / ANNOUNCEMENTS -->
+        <div class="absolute inset-0 flex flex-col justify-center items-center pointer-events-none">
+            <!-- Dynamic killfeed announcement alerts -->
+            <div id="announcement-banner" class="opacity-0 transition-all duration-300 transform scale-75 bg-white/95 text-amber-600 border-2 border-amber-500 px-8 py-3.5 font-extrabold text-xl tracking-wider rounded-xl shadow-lg uppercase">
+                YOU DEMOLISHED BOT-REAPER!
+            </div>
+        </div>
+
+        <!-- BOTTOM HUD ACTIONS PANEL -->
+        <div class="flex justify-between items-end w-full">
+            <!-- Current loadout indicator -->
+            <div class="flex items-center space-x-3 bg-white/90 p-3 rounded-xl border border-slate-200 backdrop-blur-md shadow-xl text-slate-800">
+                <div class="w-12 h-12 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-red-500 text-xl font-bold" id="hud-weapon-icon">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Weapon Slot</div>
+                    <div class="text-sm font-extrabold text-slate-800" id="hud-weapon-title">Standard Laser</div>
+                </div>
+            </div>
+
+            <!-- In-game controls quick stats feedback -->
+            <div class="flex space-x-3 bg-white/90 px-4 py-2.5 rounded-xl border border-slate-200 backdrop-blur-md text-xs font-bold text-slate-600 shadow-xl">
+                <div><i class="fa-solid fa-skull text-red-500 mr-1.5"></i> Wrecks: <span id="hud-score-kills" class="text-slate-900 font-extrabold">0</span></div>
+                <div>|</div>
+                <div><i class="fa-solid fa-heart-pulse text-emerald-500 mr-1.5"></i> Deaths: <span id="hud-score-deaths" class="text-slate-900 font-extrabold">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RETRY / GAME OVER SCREEN -->
+    <div id="gameover-screen" class="absolute inset-0 z-40 bg-slate-100/95 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center hidden">
+        <div class="max-w-md w-full p-8 bg-white rounded-2xl border-2 border-red-400 shadow-2xl">
+            <div class="w-16 h-16 bg-red-600 text-white rounded-full flex items-center justify-center text-3xl mb-4 mx-auto animate-bounce">
+                <i class="fa-solid fa-circle-exclamation"></i>
+            </div>
+            <h2 class="text-4xl font-extrabold text-red-600 uppercase tracking-wider mb-2">Wrecked!</h2>
+            <p class="text-slate-500 text-sm mb-6" id="gameover-reason">You got blasted by an opponent rocket!</p>
+           
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6 text-left space-y-2">
+                <div class="flex justify-between text-sm"><span class="text-slate-500">Final Position:</span> <span class="text-amber-600 font-bold" id="go-rank">#3</span></div>
+                <div class="flex justify-between text-sm"><span class="text-slate-500">Opponents Demolished:</span> <span class="text-red-600 font-extrabold" id="go-kills">0</span></div>
+                <div class="flex justify-between text-sm"><span class="text-slate-500">Total Survival Time:</span> <span class="text-emerald-600 font-bold" id="go-time">0s</span></div>
+            </div>
+
+            <button onclick="respawnPlayer()" class="w-full py-3.5 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white font-extrabold text-xl rounded-xl uppercase tracking-wider shadow-lg active:scale-95 transition-all">
+                Respawn & Revenge
+            </button>
+        </div>
+    </div>
+
+    <!-- MOBILE STICK CONTROLS (Only visible on touch platforms) -->
+    <div id="mobile-joystick" class="joystick-zone">
+        <div id="joystick-handle" class="joystick-handle"></div>
+    </div>
+    <div id="mobile-fire-btn" class="fire-btn-zone">
+        <i class="fa-solid fa-crosshairs text-3xl text-white"></i>
+    </div>
+
+    <!-- Firebase SDK Scripts from unpkg CDN -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, doc, setDoc, getDoc, collection, query, onSnapshot, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // Set empty API Key for automated preview injection runtime
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "",
+            authDomain: "battle-cars-io-fallback.firebaseapp.com",
+            projectId: "battle-cars-io-fallback",
+            storageBucket: "battle-cars-io-fallback.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:1234:web:1234"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'battlecars-prod';
+
+        // Local State Variables
+        let userId = 'offline-user-' + Math.random().toString(36).substr(2, 9);
+        let currentVehicleType = 'speedster';
+        let isPlaying = false;
+        let isMobile = false;
+        let killsCount = 0;
+        let deathsCount = 0;
+        let survivalStartTime = Date.now();
+        let firestoreUnsubscribe = null;
+
+        // Remote database list of active network players
+        let networkPlayers = {};
+
+        // ThreeJS Scene Variables
+        let scene, camera, renderer;
+        let groundPlane;
+        let localCar = null;
+        let keys = { w: false, a: false, s: false, d: false, Shift: false, space: false };
+        let bullets = [];
+        let particles = [];
+        let items = [];
+        let obstacles = [];
+        let jumpPads = [];
+       
+        // Game parameters
+        const ARENA_SIZE = 120;
+        const ITEM_COUNT = 15;
+        const OBSTACLE_COUNT = 20;
+        const BOT_COUNT = 6;
+        let activeBots = [];
+
+        // Dynamic Procedural Music Synth Settings
+        let audioCtx = null;
+        let synthInterval = null;
+        let isAudioMuted = false;
+
+        // Setup DOM Interactions
+        window.addEventListener('DOMContentLoaded', () => {
+            detectDeviceType();
+            selectVehicle('speedster'); // Select Speedster by default
+            setupLobby();
+        });
+
+        function detectDeviceType() {
+            if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+                isMobile = true;
+                document.getElementById('mobile-joystick').style.display = 'flex';
+                document.getElementById('mobile-fire-btn').style.display = 'flex';
+                initMobileControls();
+            }
+        }
+
+        // --- AUTHENTICATION AND MULTIPLAYER FIRESTORE FLOW ---
+        async function authenticateAndInitMultiplayer() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.warn("Using offline mode configuration due to auth error:", error);
+            }
+
+            // Track state change
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                }
+                subscribeToMultiplayerLobby();
+            });
+        }
+
+        // Realtime sync lobby listener
+        function subscribeToMultiplayerLobby() {
+            if (firestoreUnsubscribe) firestoreUnsubscribe();
+
+            const lobbyCollection = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+           
+            firestoreUnsubscribe = onSnapshot(lobbyCollection, (snapshot) => {
+                const updatedPlayers = {};
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (doc.id !== userId) {
+                        updatedPlayers[doc.id] = data;
+                    }
+                });
+               
+                // Synchronize network player structures
+                updateNetworkPlayers(updatedPlayers);
+            }, (error) => {
+                // Fail silently and continue local sandbox rendering loop
+            });
+        }
+
+        // Push player positional state to network
+        async function uploadPlayerTransform() {
+            if (!localCar || !localCar.mesh) return;
+            const playerDoc = doc(db, 'artifacts', appId, 'public', 'data', 'players', userId);
+           
+            try {
+                await setDoc(playerDoc, {
+                    id: userId,
+                    name: localCar.name,
+                    vehicleType: currentVehicleType,
+                    x: localCar.mesh.position.x,
+                    z: localCar.mesh.position.z,
+                    rotation: localCar.mesh.rotation.y,
+                    health: localCar.health,
+                    kills: killsCount,
+                    weapon: localCar.weapon,
+                    activeFire: keys.space,
+                    timestamp: Date.now()
+                }, { merge: true });
+            } catch (err) {
+                // Catch Firestore quota/write limitations silently
+            }
+        }
+
+        async function cleanupPlayerNetworkRecord() {
+            try {
+                const playerDoc = doc(db, 'artifacts', appId, 'public', 'data', 'players', userId);
+                await deleteDoc(playerDoc);
+            } catch (err) {}
+        }
+
+        // Setup UI triggers
+        function setupLobby() {
+            const btnPlay = document.getElementById('btn-play');
+            btnPlay.addEventListener('click', () => {
+                const nameInp = document.getElementById('player-name-input');
+                let username = nameInp.value.trim();
+                if(!username) username = "ScrapRacer";
+               
+                document.getElementById('hud-player-name').innerText = username;
+               
+                // Transition screen
+                document.getElementById('lobby-screen').classList.add('hidden');
+                document.getElementById('game-hud').classList.remove('hidden');
+               
+                isPlaying = true;
+               
+                // Init Procedural Synth Music Engine
+                startArcadeMusic();
+
+                // Init 3D Engine
+                initThreeJS(username);
+                authenticateAndInitMultiplayer();
+            });
+        }
+
+        // --- RETRO SYNTH AUDIO SYNTHESISER Engine (Totally Web Native) ---
+        function startArcadeMusic() {
+            if (audioCtx) return; // Already running
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } catch (e) {
+                console.error("Audio Context not supported");
+                return;
+            }
+
+            // High energy retro bass sequencer loop
+            const bassNotes = [55.0, 55.0, 65.41, 65.41, 73.42, 73.42, 82.41, 98.0]; // G1, C2, D2, E2, G2 frequencies
+            let step = 0;
+
+            synthInterval = setInterval(() => {
+                if (isAudioMuted || !isPlaying) return;
+
+                const now = audioCtx.currentTime;
+               
+                // Synth Bass Note
+                const bassOsc = audioCtx.createOscillator();
+                const bassGain = audioCtx.createGain();
+                bassOsc.type = 'sawtooth';
+                bassOsc.frequency.setValueAtTime(bassNotes[step % bassNotes.length], now);
+               
+                bassGain.gain.setValueAtTime(0.06, now);
+                bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+               
+                bassOsc.connect(bassGain);
+                bassGain.connect(audioCtx.destination);
+                bassOsc.start(now);
+                bassOsc.stop(now + 0.23);
+
+                // Occasional Lead beep
+                if (step % 4 === 2 && Math.random() < 0.6) {
+                    const leadOsc = audioCtx.createOscillator();
+                    const leadGain = audioCtx.createGain();
+                    leadOsc.type = 'square';
+                    leadOsc.frequency.setValueAtTime(bassNotes[(step + 3) % bassNotes.length] * 4, now);
+                   
+                    leadGain.gain.setValueAtTime(0.02, now);
+                    leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                    leadOsc.connect(leadGain);
+                    leadGain.connect(audioCtx.destination);
+                    leadOsc.start(now);
+                    leadOsc.stop(now + 0.16);
+                }
+
+                step++;
+            }, 250); // 120 BPM upbeat tempo
+        }
+
+        window.toggleAudio = function() {
+            isAudioMuted = !isAudioMuted;
+            const icon = document.getElementById('audio-toggle-icon');
+            const btn = document.querySelector('[onclick="toggleAudio()"]');
+            if (isAudioMuted) {
+                icon.className = "fa-solid fa-volume-xmark text-slate-400";
+                btn.innerHTML = `<i id="audio-toggle-icon" class="fa-solid fa-volume-xmark text-slate-400"></i> Music: OFF`;
+            } else {
+                icon.className = "fa-solid fa-volume-high text-red-500";
+                btn.innerHTML = `<i id="audio-toggle-icon" class="fa-solid fa-volume-high text-red-500"></i> Music: ON`;
+                if(audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+        };
+
+        // Synthesize single sound effects for action feedback
+        function playShootSynth(type) {
+            if (isAudioMuted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            if (type === 'rocket') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.45);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.46);
+            } else if (type === 'gun') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(450, now);
+                osc.frequency.exponentialRampToValueAtTime(120, now + 0.12);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            } else {
+                // Normal laser pulse
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.15);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+        }
+
+        // Vehicle selector highlights
+        window.selectVehicle = function(vehicle) {
+            currentVehicleType = vehicle;
+            document.querySelectorAll('.vehicle-card').forEach(card => {
+                card.classList.remove('border-red-500', 'bg-white/80');
+                card.classList.add('border-slate-200', 'bg-white/40');
+            });
+            const activeCard = document.getElementById(`card-${vehicle}`);
+            if (activeCard) {
+                activeCard.classList.remove('border-slate-200', 'bg-white/40');
+                activeCard.classList.add('border-red-500', 'bg-white/80');
+            }
+        };
+
+        // --- MOBILE JOYSTICK DRAG CONTROLS ---
+        let joystickActive = false;
+        let joystickStart = { x: 0, y: 0 };
+        let joystickVector = { x: 0, y: 0 };
+
+        function initMobileControls() {
+            const stickZone = document.getElementById('mobile-joystick');
+            const stickHandle = document.getElementById('joystick-handle');
+            const fireBtn = document.getElementById('mobile-fire-btn');
+
+            stickZone.addEventListener('touchstart', (e) => {
+                joystickActive = true;
+                const touch = e.touches[0];
+                joystickStart = { x: touch.clientX, y: touch.clientY };
+            });
+
+            stickZone.addEventListener('touchmove', (e) => {
+                if (!joystickActive) return;
+                const touch = e.touches[0];
+                const deltaX = touch.clientX - joystickStart.x;
+                const deltaY = touch.clientY - joystickStart.y;
+                const dist = Math.min(Math.sqrt(deltaX*deltaX + deltaY*deltaY), 50);
+               
+                const angle = Math.atan2(deltaY, deltaX);
+                const moveX = Math.cos(angle) * dist;
+                const moveY = Math.sin(angle) * dist;
+
+                stickHandle.style.transform = `translate(${moveX}px, ${moveY}px)`;
+
+                // Map to keys controls
+                joystickVector.x = moveX / 50; // Horizontal turn
+                joystickVector.y = -moveY / 50; // Thrust forward/back
+
+                // Map vector values straight to keyboard controls simulate
+                keys.w = joystickVector.y > 0.25;
+                keys.s = joystickVector.y < -0.25;
+                keys.a = joystickVector.x < -0.25;
+                keys.d = joystickVector.x > 0.25;
+            });
+
+            const stopJoystick = () => {
+                joystickActive = false;
+                stickHandle.style.transform = `translate(0px, 0px)`;
+                keys.w = false;
+                keys.s = false;
+                keys.a = false;
+                keys.d = false;
+                joystickVector = { x: 0, y: 0 };
+            };
+
+            stickZone.addEventListener('touchend', stopJoystick);
+            stickZone.addEventListener('touchcancel', stopJoystick);
+
+            // Trigger Fire
+            fireBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                keys.space = true;
+            });
+            fireBtn.addEventListener('touchend', (e) => {
+                keys.space = false;
+            });
+        }
+
+        // --- 3D TEXTURED USERNAME CREATOR ---
+        function createNameTag(text, colorStr = '#2563eb') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 384;
+            canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+           
+            // Background box styling (Clean light aesthetic)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.strokeStyle = colorStr;
+            ctx.lineWidth = 5;
+           
+            // Draw custom rounded rectangle
+            const x = 4, y = 4, w = 376, h = 88, r = 20;
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Font rendering details
+            ctx.font = 'bold 36px "Segoe UI", Arial, sans-serif';
+            ctx.fillStyle = '#0f172a'; // Deep slate text
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 192, 48);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true });
+            const sprite = new THREE.Sprite(spriteMaterial);
+           
+            sprite.scale.set(7.5, 1.875, 1);
+            sprite.position.y = 3.6; // High above cockpit roof
+            return sprite;
+        }
+
+
+        // --- ENGINE THREEJS INITIALIZATION ---
+        function initThreeJS(playerName) {
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = ''; // Wipe
+
+            // Build Scene (Lighter background sky colors)
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xe2e8f0); // Bright clean blue slate sky
+            scene.fog = new THREE.FogExp2(0xe2e8f0, 0.009);
+
+            // Camera View
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1000);
+           
+            // Build Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Bright Ambient/Directional Lighting for clean day-time cyber theme
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambientLight);
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.6);
+            hemiLight.position.set(0, 100, 0);
+            scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 1.2);
+            sunLight.position.set(60, 80, 40);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.bias = -0.0003;
+            scene.add(sunLight);
+
+            // Clean glowing battlefield grid
+            createArenaFloor();
+
+            // Populate static obstacles, ramps, and glowing jump pads
+            generateArenaLayout();
+
+            // Create Local Player
+            spawnLocalPlayer(playerName);
+
+            // Generate AI Battle Bots
+            spawnAIBots();
+
+            // Listeners
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('mousedown', () => { if(isPlaying) keys.space = true; });
+            document.addEventListener('mouseup', () => { keys.space = false; });
+
+            // Begin Game loop
+            survivalStartTime = Date.now();
+            animateLoop();
+        }
+
+        // Clean sleek silver cyber-grid floor layout
+        function createArenaFloor() {
+            const groundGeo = new THREE.PlaneGeometry(ARENA_SIZE * 2, ARENA_SIZE * 2);
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: 0xcb3df8, // Fallback base under reflection
+                color: 0xcbd5e1, // Sleek silver day theme
+                roughness: 0.18,
+                metalness: 0.7
+            });
+            groundPlane = new THREE.Mesh(groundGeo, groundMat);
+            groundPlane.rotation.x = -Math.PI / 2;
+            groundPlane.receiveShadow = true;
+            scene.add(groundPlane);
+
+            // Cyber neon blue and gray grid line helper
+            const gridHelper = new THREE.GridHelper(ARENA_SIZE * 2, 48, 0x3b82f6, 0x94a3b8);
+            gridHelper.position.y = 0.02;
+            scene.add(gridHelper);
+
+            // Bright glowing boundary barriers
+            const wallMaterial = new THREE.MeshBasicMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.12,
+                side: THREE.DoubleSide
+            });
+           
+            const wallGeo = new THREE.PlaneGeometry(ARENA_SIZE * 2, 16);
+           
+            const wallNorth = new THREE.Mesh(wallGeo, wallMaterial);
+            wallNorth.position.set(0, 8, -ARENA_SIZE);
+            scene.add(wallNorth);
+
+            const wallSouth = new THREE.Mesh(wallGeo, wallMaterial);
+            wallSouth.position.set(0, 8, ARENA_SIZE);
+            wallSouth.rotation.y = Math.PI;
+            scene.add(wallSouth);
+
+            const wallEast = new THREE.Mesh(wallGeo, wallMaterial);
+            wallEast.position.set(ARENA_SIZE, 8, 0);
+            wallEast.rotation.y = -Math.PI / 2;
+            scene.add(wallEast);
+
+            const wallWest = new THREE.Mesh(wallGeo, wallMaterial);
+            wallWest.position.set(-ARENA_SIZE, 8, 0);
+            wallWest.rotation.y = Math.PI / 2;
+            scene.add(wallWest);
+        }
+
+        // Place ruins, jumps, and specialized glowing booster pads
+        function generateArenaLayout() {
+            obstacles = [];
+            jumpPads = [];
+
+            // Spawn neon booster/jump pads that launch karts high
+            for(let i=0; i<5; i++) {
+                const padGeo = new THREE.BoxGeometry(7, 0.2, 7);
+                const padMat = new THREE.MeshStandardMaterial({
+                    color: 0x3b82f6, // Bright blue glowing pad
+                    emissive: 0x1d4ed8,
+                    roughness: 0.1
+                });
+                const pad = new THREE.Mesh(padGeo, padMat);
+                const px = (Math.random() - 0.5) * (ARENA_SIZE * 1.3);
+                const pz = (Math.random() - 0.5) * (ARENA_SIZE * 1.3);
+                pad.position.set(px, 0.1, pz);
+                scene.add(pad);
+               
+                jumpPads.push({ mesh: pad, radius: 4.5 });
+            }
+           
+            // Build diagonal angled ramps
+            for(let i=0; i < 6; i++) {
+                const rampWidth = 9;
+                const rampGeo = new THREE.BoxGeometry(rampWidth, 2, 12);
+                const rampMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 });
+                const ramp = new THREE.Mesh(rampGeo, rampMat);
+               
+                const rx = (Math.random() - 0.5) * (ARENA_SIZE * 1.2);
+                const rz = (Math.random() - 0.5) * (ARENA_SIZE * 1.2);
+                ramp.position.set(rx, 0.3, rz);
+                ramp.rotation.x = -0.15;
+                ramp.rotation.y = Math.random() * Math.PI;
+                ramp.castShadow = true;
+                ramp.receiveShadow = true;
+                scene.add(ramp);
+                obstacles.push({ mesh: ramp, radius: 5.5, type: 'ramp' });
+            }
+
+            // Toxic Exploding Metal Containers
+            for(let i=0; i < OBSTACLE_COUNT; i++) {
+                const radius = 1.4;
+                const barrelGeo = new THREE.CylinderGeometry(radius, radius, 3.2, 12);
+                const barrelMat = new THREE.MeshStandardMaterial({
+                    color: 0xef4444, // Bright red hazard barrels
+                    emissive: 0x991b1b,
+                    roughness: 0.3
+                });
+               
+                const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+                const bx = (Math.random() - 0.5) * (ARENA_SIZE * 1.3);
+                const bz = (Math.random() - 0.5) * (ARENA_SIZE * 1.3);
+               
+                barrel.position.set(bx, 1.6, bz);
+                barrel.castShadow = true;
+                barrel.receiveShadow = true;
+                scene.add(barrel);
+                obstacles.push({ mesh: barrel, radius: radius + 1.4, type: 'barrel' });
+            }
+
+            // Spawn floating Power-Up Boxes
+            for (let i = 0; i < ITEM_COUNT; i++) {
+                spawnWeaponCrate();
+            }
+        }
+
+        // Float weapon boxes
+        function spawnWeaponCrate() {
+            const itemGeo = new THREE.BoxGeometry(2.2, 2.2, 2.2);
+            const itemMat = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b, // Vibrant glowing golden box
+                emissive: 0xb45309,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const mesh = new THREE.Mesh(itemGeo, itemMat);
+           
+            const ix = (Math.random() - 0.5) * (ARENA_SIZE * 1.4);
+            const iz = (Math.random() - 0.5) * (ARENA_SIZE * 1.4);
+            mesh.position.set(ix, 2.5, iz);
+            mesh.castShadow = true;
+            scene.add(mesh);
+
+            const itemLight = new THREE.PointLight(0xf59e0b, 1.2, 7);
+            itemLight.position.set(0, -1, 0);
+            mesh.add(itemLight);
+
+            const weaponTypes = ['rocket', 'gun', 'shield'];
+            const assignedType = weaponTypes[Math.floor(Math.random() * weaponTypes.length)];
+
+            items.push({
+                mesh: mesh,
+                type: assignedType,
+                radius: 2.5,
+                spinSpeed: 0.02 + Math.random() * 0.02
+            });
+        }
+
+
+        // --- CAR CONSTRUCTORS AND DRAWING ---
+        function buildCarMesh(type) {
+            const group = new THREE.Group();
+
+            let chassisColor = 0x3b82f6; // Speedster (Vibrant Blue)
+            if (type === 'monster') chassisColor = 0x8b5cf6; // Goliath (Vibrant Purple)
+            if (type === 'buggy') chassisColor = 0x10b981; // Buggy (Vibrant Emerald)
+
+            // 1. Chassis body block
+            const bodyGeo = new THREE.BoxGeometry(2.4, 0.8, 4.2);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: chassisColor,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.6;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+
+            // 2. Cockpit / Windshield
+            const cockpitGeo = new THREE.BoxGeometry(1.6, 0.7, 2.0);
+            const cockpitMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const cockpit = new THREE.Mesh(cockpitGeo, cockpitMat);
+            cockpit.position.set(0, 1.25, -0.2);
+            cockpit.castShadow = true;
+            group.add(cockpit);
+
+            // Yellow racing decal stripe
+            const decalGeo = new THREE.BoxGeometry(0.18, 0.85, 4.25);
+            const decalMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const decal = new THREE.Mesh(decalGeo, decalMat);
+            decal.position.set(0, 0.62, 0);
+            group.add(decal);
+
+            // 3. Spoilers
+            const wingGeo = new THREE.BoxGeometry(3.0, 0.2, 0.9);
+            const wing = new THREE.Mesh(wingGeo, bodyMat);
+            wing.position.set(0, 1.6, 1.9);
+            wing.castShadow = true;
+            group.add(wing);
+
+            const supportGeo = new THREE.BoxGeometry(0.2, 0.8, 0.3);
+            const supL = new THREE.Mesh(supportGeo, bodyMat);
+            supL.position.set(-0.8, 1.2, 1.8);
+            const supR = supL.clone();
+            supR.position.x = 0.8;
+            group.add(supL);
+            group.add(supR);
+
+            // 4. Heavy wheels
+            let wheelRadius = 0.65;
+            let wheelWidth = 0.5;
+            if (type === 'monster') {
+                wheelRadius = 1.0;
+                wheelWidth = 0.8;
+            }
+
+            const wheelGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 12);
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+
+            const wheelOffsets = [
+                { x: -1.3, y: 0.4, z: -1.4 },
+                { x: 1.3, y: 0.4, z: -1.4 },  
+                { x: -1.3, y: 0.4, z: 1.4 },  
+                { x: 1.3, y: 0.4, z: 1.4 }    
+            ];
+
+            const wheelMeshes = [];
+            wheelOffsets.forEach(offset => {
+                const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+                wMesh.rotation.z = Math.PI / 2;
+                wMesh.position.set(offset.x, offset.y, offset.z);
+                wMesh.castShadow = true;
+                group.add(wMesh);
+                wheelMeshes.push(wMesh);
+            });
+
+            // 5. Dual Mounted guns
+            const barrelGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.5, 8);
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.9, roughness: 0.2 });
+            const barrelL = new THREE.Mesh(barrelGeo, barrelMat);
+            barrelL.rotation.x = Math.PI / 2;
+            barrelL.position.set(-0.8, 1.0, -1.5);
+           
+            const barrelR = barrelL.clone();
+            barrelR.position.x = 0.8;
+            group.add(barrelL);
+            group.add(barrelR);
+
+            return {
+                group: group,
+                wheels: wheelMeshes
+            };
+        }
+
+        // Spawn Human Player with responsive parameters
+        function spawnLocalPlayer(name) {
+            const carSpecs = buildCarMesh(currentVehicleType);
+            scene.add(carSpecs.group);
+
+            let speedMax = 0.98;
+            let accel = 0.036;
+            let steerS = 0.044;
+            let totalArmor = 100;
+            let radius = 2.4;
+
+            if (currentVehicleType === 'monster') {
+                speedMax = 0.75;
+                accel = 0.022;
+                steerS = 0.032;
+                totalArmor = 160;
+                radius = 3.2;
+            } else if (currentVehicleType === 'buggy') {
+                speedMax = 0.88;
+                accel = 0.032;
+                steerS = 0.04;
+                totalArmor = 120;
+                radius = 2.6;
+            }
+
+            localCar = {
+                name: name,
+                type: currentVehicleType,
+                mesh: carSpecs.group,
+                wheels: carSpecs.wheels,
+                speed: 0,
+                maxSpeed: speedMax,
+                acceleration: accel,
+                turnSpeed: steerS,
+                friction: 0.94,
+                weapon: 'laser', // Start with infinite base weapon
+                ammo: Infinity,
+                health: totalArmor,
+                maxHealth: totalArmor,
+                lastFired: 0,
+                isShielded: false,
+                shieldMesh: null,
+                radius: radius,
+                yVelocity: 0
+            };
+
+            localCar.mesh.position.set((Math.random() - 0.5) * 50, 0, (Math.random() - 0.5) * 50);
+           
+            // Build and attach beautiful 3D glowing NameTag
+            const nameTag = createNameTag(name, '#ef4444');
+            localCar.mesh.add(nameTag);
+
+            // Initialize default HUD Weapon text
+            updateHUDWeapon();
+        }
+
+        // Spawn Battle Arena Bots with dedicated tags and AI
+        function spawnAIBots() {
+            activeBots = [];
+            const botNames = [
+                "ApexRacer", "SteelChaser", "RampagePro", "BeastMode",
+                "RustRipper", "MetalGear", "NitroSpectre", "RoadBoss"
+            ];
+
+            for (let i = 0; i < BOT_COUNT; i++) {
+                const types = ['speedster', 'monster', 'buggy'];
+                const botType = types[Math.floor(Math.random() * types.length)];
+                const specs = buildCarMesh(botType);
+                scene.add(specs.group);
+
+                let maxH = 100;
+                let botRad = 2.4;
+                if(botType === 'monster') {
+                    maxH = 150;
+                    botRad = 3.2;
+                }
+
+                const bot = {
+                    id: 'bot-' + Math.random().toString(36).substr(2, 5),
+                    name: botNames[i % botNames.length],
+                    type: botType,
+                    mesh: specs.group,
+                    wheels: specs.wheels,
+                    speed: 0.4 + Math.random() * 0.35,
+                    health: maxH,
+                    maxHealth: maxH,
+                    targetX: (Math.random() - 0.5) * (ARENA_SIZE * 1.5),
+                    targetZ: (Math.random() - 0.5) * (ARENA_SIZE * 1.5),
+                    lastTargetUpdate: 0,
+                    lastFired: 0,
+                    weapon: ['laser', 'rocket', 'gun'][Math.floor(Math.random() * 3)],
+                    score: Math.floor(Math.random() * 4),
+                    radius: botRad,
+                    yVelocity: 0
+                };
+
+                bot.mesh.position.set(
+                    (Math.random() - 0.5) * (ARENA_SIZE * 1.4),
+                    0,
+                    (Math.random() - 0.5) * (ARENA_SIZE * 1.4)
+                );
+
+                // Add 3D NameTag billboard for bots
+                const botTag = createNameTag(bot.name, '#be123c');
+                bot.mesh.add(botTag);
+
+                activeBots.push(bot);
+            }
+        }
+
+        // Sync with real-time Firestore database players
+        function updateNetworkPlayers(playersData) {
+            for (let id in networkPlayers) {
+                if (!playersData[id]) {
+                    scene.remove(networkPlayers[id].mesh);
+                    delete networkPlayers[id];
+                }
+            }
+
+            for (let id in playersData) {
+                const data = playersData[id];
+                if (!networkPlayers[id]) {
+                    const specs = buildCarMesh(data.vehicleType || 'speedster');
+                    scene.add(specs.group);
+                   
+                    // Attach beautiful cyber blue 3D NameTag
+                    const netTag = createNameTag(data.name || "Opponent", '#2563eb');
+                    specs.group.add(netTag);
+
+                    let netRad = 2.4;
+                    if(data.vehicleType === 'monster') netRad = 3.2;
+
+                    networkPlayers[id] = {
+                        mesh: specs.group,
+                        name: data.name,
+                        wheels: specs.wheels,
+                        id: id,
+                        radius: netRad
+                    };
+                }
+
+                // Smoothly update target positions
+                const netMesh = networkPlayers[id].mesh;
+                netMesh.position.x = data.x;
+                netMesh.position.z = data.z;
+                netMesh.rotation.y = data.rotation;
+
+                // Sync firing
+                if (data.activeFire && Date.now() - (networkPlayers[id].lastFired || 0) > 300) {
+                    spawnProjectile(netMesh.position, netMesh.rotation.y, 0x3b82f6, false, id);
+                    networkPlayers[id].lastFired = Date.now();
+                }
+            }
+        }
+
+
+        // --- LOGIC AND CONTROLS BINDINGS ---
+        function onKeyDown(event) {
+            if (!isPlaying) return;
+            const key = event.key.toLowerCase();
+            if (key === 'w' || event.key === 'ArrowUp') keys.w = true;
+            if (key === 's' || event.key === 'ArrowDown') keys.s = true;
+            if (key === 'a' || event.key === 'ArrowLeft') keys.a = true;
+            if (key === 'd' || event.key === 'ArrowRight') keys.d = true;
+            if (event.key === 'Shift') keys.Shift = true;
+            if (event.key === ' ') keys.space = true;
+        }
+
+        function onKeyUp(event) {
+            const key = event.key.toLowerCase();
+            if (key === 'w' || event.key === 'ArrowUp') keys.w = false;
+            if (key === 's' || event.key === 'ArrowDown') keys.s = false;
+            if (key === 'a' || event.key === 'ArrowLeft') keys.a = false;
+            if (key === 'd' || event.key === 'ArrowRight') keys.d = false;
+            if (event.key === 'Shift') keys.Shift = false;
+            if (event.key === ' ') keys.space = false;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+
+        // --- PHYSICS AND GAMEPLAY SIMULATION ---
+        function animateLoop() {
+            if (!isPlaying) return;
+            requestAnimationFrame(animateLoop);
+
+            // 1. Local Car Physics Loop
+            updateLocalCarPhysics();
+
+            // 2. Camera tracking
+            updateCameraPosition();
+
+            // 3. Projectiles Loop with smoke trails
+            updateProjectiles();
+
+            // 4. Update Particle physics
+            updateParticles();
+
+            // 5. Update items spinning & collision
+            updateWeaponCrates();
+
+            // 6. Bot Logic & AI Hunting
+            updateBotsAI();
+
+            // 7. Push to Firestore for multiplayer
+            if (Math.random() < 0.15) {
+                uploadPlayerTransform();
+            }
+
+            // 8. Dynamic Leaderboard updating
+            updateLeaderboardUI();
+
+            renderer.render(scene, camera);
+        }
+
+        function updateLocalCarPhysics() {
+            if (!localCar || !localCar.mesh) return;
+
+            // Handle speed acceleration
+            let drivePower = localCar.acceleration;
+            if (keys.Shift) drivePower *= 1.8;
+
+            if (keys.w) {
+                localCar.speed += drivePower;
+                if (localCar.speed > localCar.maxSpeed) localCar.speed = localCar.maxSpeed;
+            } else if (keys.s) {
+                localCar.speed -= drivePower * 0.8;
+                if (localCar.speed < -localCar.maxSpeed * 0.45) localCar.speed = -localCar.maxSpeed * 0.45;
+            } else {
+                localCar.speed *= localCar.friction;
+            }
+
+            // Steer handling
+            let currentTurn = localCar.turnSpeed;
+            if (Math.abs(localCar.speed) < 0.1) currentTurn *= 0.3;
+
+            if (keys.a) {
+                localCar.mesh.rotation.y += currentTurn;
+            }
+            if (keys.d) {
+                localCar.mesh.rotation.y -= currentTurn;
+            }
+
+            // Move along forward vector
+            const directionX = -Math.sin(localCar.mesh.rotation.y);
+            const directionZ = -Math.cos(localCar.mesh.rotation.y);
+
+            localCar.mesh.position.x += directionX * localCar.speed;
+            localCar.mesh.position.z += directionZ * localCar.speed;
+
+            // Gravitational and aerial vertical speed handling
+            localCar.mesh.position.y += localCar.yVelocity;
+            if (localCar.mesh.position.y > 0) {
+                localCar.yVelocity -= 0.015; // Gravity pull
+            } else {
+                localCar.mesh.position.y = 0;
+                localCar.yVelocity = 0;
+            }
+
+            // Spin visual wheels based on velocity
+            const travelDist = localCar.speed;
+            localCar.wheels.forEach(wheel => {
+                wheel.rotation.x += travelDist * 1.5;
+            });
+
+            // Boundary limits
+            if (Math.abs(localCar.mesh.position.x) > ARENA_SIZE) {
+                localCar.mesh.position.x = Math.sign(localCar.mesh.position.x) * ARENA_SIZE;
+                localCar.speed *= -0.5;
+            }
+            if (Math.abs(localCar.mesh.position.z) > ARENA_SIZE) {
+                localCar.mesh.position.z = Math.sign(localCar.mesh.position.z) * ARENA_SIZE;
+                localCar.speed *= -0.5;
+            }
+
+            // --- JUMP PAD ACTIVATION CHECK ---
+            jumpPads.forEach(pad => {
+                const dx = localCar.mesh.position.x - pad.mesh.position.x;
+                const dz = localCar.mesh.position.z - pad.mesh.position.z;
+                const dist = Math.sqrt(dx*dx + dz*dz);
+               
+                if (dist < pad.radius && localCar.mesh.position.y <= 0.2) {
+                    localCar.yVelocity = 0.55; // Boost upwards!
+                    createExplosionEffect(localCar.mesh.position, 0x3b82f6, 15);
+                }
+            });
+
+            // --- HITBOXES AND CAR-TO-CAR COLLISIONS ---
+            activeBots.forEach(bot => {
+                const dx = localCar.mesh.position.x - bot.mesh.position.x;
+                const dz = localCar.mesh.position.z - bot.mesh.position.z;
+                const dist = Math.sqrt(dx*dx + dz*dz);
+                const minDist = localCar.radius + bot.radius;
+
+                if (dist < minDist) {
+                    // Overlap calculated
+                    const overlap = minDist - dist;
+                    const pushX = (dx / dist) * overlap * 0.5;
+                    const pushZ = (dz / dist) * overlap * 0.5;
+
+                    // Push them apart instantly to prevent phasing
+                    localCar.mesh.position.x += pushX;
+                    localCar.mesh.position.z += pushZ;
+                    bot.mesh.position.x -= pushX;
+                    bot.mesh.position.z -= pushZ;
+
+                    // Reverse speed with kinetic impact bounce
+                    const tempSpeed = localCar.speed;
+                    localCar.speed = -bot.speed * 0.6;
+                    bot.speed = -tempSpeed * 0.6;
+
+                    // Trigger sparks particles
+                    createExplosionEffect(localCar.mesh.position, 0xfacc15, 6);
+                }
+            });
+
+            // Resolve bot-to-bot collisions
+            for(let i=0; i<activeBots.length; i++) {
+                for(let j=i+1; j<activeBots.length; j++) {
+                    const b1 = activeBots[i];
+                    const b2 = activeBots[j];
+                    const dx = b1.mesh.position.x - b2.mesh.position.x;
+                    const dz = b1.mesh.position.z - b2.mesh.position.z;
+                    const dist = Math.sqrt(dx*dx + dz*dz);
+                    const minDist = b1.radius + b2.radius;
+
+                    if (dist < minDist) {
+                        const overlap = minDist - dist;
+                        const pushX = (dx / dist) * overlap * 0.5;
+                        const pushZ = (dz / dist) * overlap * 0.5;
+
+                        b1.mesh.position.x += pushX;
+                        b1.mesh.position.z += pushZ;
+                        b2.mesh.position.x -= pushX;
+                        b2.mesh.position.z -= pushZ;
+                    }
+                }
+            }
+
+            // Static Obstacles Collision checking
+            obstacles.forEach(obstacle => {
+                const dx = localCar.mesh.position.x - obstacle.mesh.position.x;
+                const dz = localCar.mesh.position.z - obstacle.mesh.position.z;
+                const dist = Math.sqrt(dx*dx + dz*dz);
+               
+                if (dist < obstacle.radius) {
+                    if (obstacle.type === 'barrel') {
+                        // Explode barrel
+                        createExplosionEffect(obstacle.mesh.position, 0xef4444, 20);
+                        scene.remove(obstacle.mesh);
+                       
+                        obstacle.mesh.position.set((Math.random() - 0.5) * (ARENA_SIZE * 1.5), 1.6, (Math.random() - 0.5) * (ARENA_SIZE * 1.5));
+                        scene.add(obstacle.mesh);
+
+                        dealDamageToLocal(20, "explosive container");
+                    } else if (obstacle.type === 'ramp') {
+                        if(localCar.mesh.position.y <= 0.2) {
+                            localCar.yVelocity = 0.22;
+                        }
+                    } else {
+                        // Hard wall push
+                        localCar.mesh.position.x += (dx / dist) * 1.2;
+                        localCar.mesh.position.z += (dz / dist) * 1.2;
+                        localCar.speed *= -0.4;
+                    }
+                }
+            });
+
+            // Handle Weapon fire cooldown & dynamic ammo decrementing
+            if (keys.space) {
+                const now = Date.now();
+                let cooldown = 320;
+                if (localCar.weapon === 'gun') cooldown = 140;
+               
+                if (now - localCar.lastFired > cooldown) {
+                    localCar.lastFired = now;
+                    let pColor = 0x3b82f6; // standard laser cyan/blue
+                    if (localCar.weapon === 'gun') pColor = 0x10b981; // green
+                    if (localCar.weapon === 'rocket') pColor = 0xef4444; // red
+
+                    // Synthesize firing audio feedback
+                    playShootSynth(localCar.weapon);
+
+                    spawnProjectile(localCar.mesh.position, localCar.mesh.rotation.y, pColor, true, 'local');
+
+                    // EXHAUST MECHANISM: Decrement ammo
+                    if (localCar.weapon !== 'laser' && localCar.ammo !== Infinity) {
+                        localCar.ammo--;
+                       
+                        // Check if depleted
+                        if (localCar.ammo <= 0) {
+                            localCar.weapon = 'laser';
+                            localCar.ammo = Infinity;
+                           
+                            // Remove shield visual if shield was depleted
+                            if (localCar.shieldMesh) {
+                                localCar.mesh.remove(localCar.shieldMesh);
+                                localCar.shieldMesh = null;
+                            }
+                            localCar.isShielded = false;
+
+                            triggerKillFeedAlert("Special Weapon Empty! Reverted to Laser");
+                        }
+                        updateHUDWeapon();
+                    }
+                }
+            }
+        }
+
+        // Projectiles creation with distinct models
+        function spawnProjectile(pos, rot, color, isLocal, ownerId) {
+            const currentType = isLocal ? localCar?.weapon : 'laser';
+            let mesh;
+
+            if (currentType === 'rocket') {
+                // Design detailed 3D rocket cylinder with red tip cone
+                const group = new THREE.Group();
+                const bodyGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2 });
+                const rocketBody = new THREE.Mesh(bodyGeo, bodyMat);
+                rocketBody.rotation.x = Math.PI / 2;
+                group.add(rocketBody);
+
+                const tipGeo = new THREE.ConeGeometry(0.22, 0.4, 8);
+                const tipMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+                const rocketTip = new THREE.Mesh(tipGeo, tipMat);
+                rocketTip.position.z = -0.7;
+                rocketTip.rotation.x = -Math.PI / 2;
+                group.add(rocketTip);
+
+                mesh = group;
+            } else {
+                // Laser style capsule
+                const projGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8);
+                const projMat = new THREE.MeshBasicMaterial({ color: color });
+                mesh = new THREE.Mesh(projGeo, projMat);
+                mesh.rotation.x = Math.PI / 2;
+            }
+           
+            mesh.position.copy(pos);
+            mesh.position.y += 0.8; // Cockpit turret height
+            mesh.rotation.y = rot;
+
+            scene.add(mesh);
+
+            bullets.push({
+                mesh: mesh,
+                dirX: -Math.sin(rot),
+                dirZ: -Math.cos(rot),
+                speed: currentType === 'rocket' ? 1.9 : 2.5,
+                life: 55,
+                isLocal: isLocal,
+                ownerId: ownerId,
+                type: currentType
+            });
+        }
+
+        function updateProjectiles() {
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.mesh.position.x += b.dirX * b.speed;
+                b.mesh.position.z += b.dirZ * b.speed;
+                b.life--;
+
+                // Add smoke sparks on rockets
+                if (b.type === 'rocket' && Math.random() < 0.6) {
+                    createExplosionEffect(b.mesh.position, 0xef4444, 1);
+                }
+
+                let destroyed = false;
+
+                if (b.life <= 0) {
+                    destroyed = true;
+                } else {
+                    if (Math.abs(b.mesh.position.x) > ARENA_SIZE || Math.abs(b.mesh.position.z) > ARENA_SIZE) {
+                        destroyed = true;
+                    }
+
+                    // Collision with other players/bots
+                    if (b.isLocal) {
+                        for (let j = activeBots.length - 1; j >= 0; j--) {
+                            const bot = activeBots[j];
+                            const dx = b.mesh.position.x - bot.mesh.position.x;
+                            const dz = b.mesh.position.z - bot.mesh.position.z;
+                            const dist = Math.sqrt(dx*dx + dz*dz);
+
+                            if (dist < bot.radius + 0.5) {
+                                destroyed = true;
+                                dealDamageToBot(bot, b.type === 'rocket' ? 45 : 15);
+                                break;
+                            }
+                        }
+                    } else {
+                        if (localCar) {
+                            const dx = b.mesh.position.x - localCar.mesh.position.x;
+                            const dz = b.mesh.position.z - localCar.mesh.position.z;
+                            const dist = Math.sqrt(dx*dx + dz*dz);
+
+                            if (dist < localCar.radius + 0.5) {
+                                destroyed = true;
+                                dealDamageToLocal(b.type === 'rocket' ? 40 : 12, b.ownerId);
+                            }
+                        }
+                    }
+                }
+
+                if (destroyed) {
+                    createExplosionEffect(b.mesh.position, b.type === 'rocket' ? 0xef4444 : 0x3b82f6, b.type === 'rocket' ? 14 : 5);
+                    scene.remove(b.mesh);
+                    bullets.splice(i, 1);
+                }
+            }
+        }
+
+        // Damage & Wreck logs human player
+        function dealDamageToLocal(dmg, sourceName) {
+            if (localCar.isShielded) {
+                // Shield absorbs damage, reduces shield health/ammo
+                localCar.ammo--;
+                if (localCar.ammo <= 0) {
+                    localCar.isShielded = false;
+                    if(localCar.shieldMesh) {
+                        localCar.mesh.remove(localCar.shieldMesh);
+                        localCar.shieldMesh = null;
+                    }
+                    localCar.weapon = 'laser';
+                    localCar.ammo = Infinity;
+                    triggerKillFeedAlert("Shield fully depleted!");
+                } else {
+                    triggerKillFeedAlert("Shield Absorbed hit!");
+                }
+                updateHUDWeapon();
+                return;
+            }
+
+            localCar.health -= dmg;
+           
+            const percent = Math.max(0, (localCar.health / localCar.maxHealth) * 100);
+            document.getElementById('hud-hp-bar').style.width = percent + '%';
+            document.getElementById('hud-hp-text').innerText = Math.round(percent) + '%';
+
+            createExplosionEffect(localCar.mesh.position, 0xef4444, 8);
+
+            if (localCar.health <= 0) {
+                isPlaying = false;
+                deathsCount++;
+                document.getElementById('hud-score-deaths').innerText = deathsCount;
+
+                document.getElementById('gameover-reason').innerText = `Wrecked by ${sourceName || "Opponent fire"}!`;
+                document.getElementById('go-kills').innerText = killsCount;
+               
+                const survivedSec = Math.floor((Date.now() - survivalStartTime) / 1000);
+                document.getElementById('go-time').innerText = survivedSec + 's';
+               
+                const place = activeBots.length + 1;
+                document.getElementById('go-rank').innerText = `#${place}`;
+
+                document.getElementById('gameover-screen').classList.remove('hidden');
+                document.getElementById('game-hud').classList.add('hidden');
+               
+                cleanupPlayerNetworkRecord();
+            }
+        }
+
+        // Damage active AI bots
+        function dealDamageToBot(bot, dmg) {
+            bot.health -= dmg;
+            createExplosionEffect(bot.mesh.position, 0xef4444, 4);
+
+            if (bot.health <= 0) {
+                createExplosionEffect(bot.mesh.position, 0xef4444, 25);
+                scene.remove(bot.mesh);
+               
+                const index = activeBots.indexOf(bot);
+                if (index > -1) {
+                    activeBots.splice(index, 1);
+                }
+
+                killsCount++;
+                document.getElementById('hud-score-kills').innerText = killsCount;
+               
+                triggerKillFeedAlert(`DEMOLISHED ${bot.name}!`);
+
+                setTimeout(() => {
+                    spawnAIBots();
+                }, 4000);
+            }
+        }
+
+        function triggerKillFeedAlert(message) {
+            const banner = document.getElementById('announcement-banner');
+            banner.innerText = message;
+            banner.classList.remove('opacity-0', 'scale-75');
+            banner.classList.add('opacity-100', 'scale-100');
+
+            setTimeout(() => {
+                banner.classList.remove('opacity-100', 'scale-100');
+                banner.classList.add('opacity-0', 'scale-75');
+            }, 3000);
+        }
+
+        window.respawnPlayer = function() {
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+           
+            if(localCar && localCar.mesh) {
+                scene.remove(localCar.mesh);
+            }
+
+            isPlaying = true;
+            spawnLocalPlayer(document.getElementById('hud-player-name').innerText);
+           
+            document.getElementById('hud-hp-bar').style.width = '100%';
+            document.getElementById('hud-hp-text').innerText = '100%';
+           
+            survivalStartTime = Date.now();
+            animateLoop();
+        };
+
+
+        // --- PARTICLE PHYSICS ENGINE ---
+        function createExplosionEffect(pos, color, count) {
+            for (let i = 0; i < count; i++) {
+                const geo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+                const mat = new THREE.MeshBasicMaterial({ color: color });
+                const mesh = new THREE.Mesh(geo, mat);
+               
+                mesh.position.copy(pos);
+                scene.add(mesh);
+
+                particles.push({
+                    mesh: mesh,
+                    velX: (Math.random() - 0.5) * 0.9,
+                    velY: Math.random() * 0.7,
+                    velZ: (Math.random() - 0.5) * 0.9,
+                    life: 25 + Math.random() * 20
+                });
+            }
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.mesh.position.x += p.velX;
+                p.mesh.position.y += p.velY;
+                p.mesh.position.z += p.velZ;
+                p.velY -= 0.02;
+
+                p.life--;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+
+        // --- POWERUP ITEM BOXES ---
+        function updateWeaponCrates() {
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+               
+                item.mesh.rotation.x += item.spinSpeed;
+                item.mesh.rotation.y += item.spinSpeed;
+                item.mesh.position.y = 2.2 + Math.sin(Date.now() * 0.003 + i) * 0.3;
+
+                // Collision with player
+                if (localCar) {
+                    const dx = item.mesh.position.x - localCar.mesh.position.x;
+                    const dz = item.mesh.position.z - localCar.mesh.position.z;
+                    const dist = Math.sqrt(dx*dx + dz*dz);
+
+                    if (dist < item.radius + 1.2) {
+                        // EXHAUSTION RULE check:
+                        // Player MUST use all remaining ammo (must be equipped with 'laser') to pick up new ones.
+                        if (localCar.weapon !== 'laser') {
+                            // Weapon busy! Show visual flash on item box or alert player.
+                            triggerKillFeedAlert("Wreck enemies to exhaust current ammo first!");
+                        } else {
+                            applyWeaponPowerup(item.type);
+                           
+                            scene.remove(item.mesh);
+                            items.splice(i, 1);
+
+                            setTimeout(() => {
+                                spawnWeaponCrate();
+                            }, 8000);
+                        }
+                        continue;
+                    }
+                }
+
+                // Collision with Bots (Bots also comply to same weapons physics)
+                activeBots.forEach(bot => {
+                    const dx = item.mesh.position.x - bot.mesh.position.x;
+                    const dz = item.mesh.position.z - bot.mesh.position.z;
+                    const dist = Math.sqrt(dx*dx + dz*dz);
+
+                    if (dist < item.radius + 1.2) {
+                        if (bot.weapon === 'laser') {
+                            bot.weapon = item.type;
+                            scene.remove(item.mesh);
+                            items.splice(i, 1);
+
+                            setTimeout(() => {
+                                spawnWeaponCrate();
+                            }, 8000);
+                        }
+                    }
+                });
+            }
+        }
+
+        // Apply weapon loadout with accurate tactical Ammo counts
+        function applyWeaponPowerup(type) {
+            localCar.weapon = type;
+
+            if (type === 'gun') {
+                localCar.ammo = 45; // 45 heavy rapid rounds
+                createExplosionEffect(localCar.mesh.position, 0x10b981, 15);
+            } else if (type === 'rocket') {
+                localCar.ammo = 6; // 6 heavy explosive rockets
+                createExplosionEffect(localCar.mesh.position, 0xef4444, 15);
+            } else if (type === 'shield') {
+                localCar.ammo = 3; // Absorbs exactly 3 collisions
+                localCar.isShielded = true;
+
+                if (localCar.shieldMesh) localCar.mesh.remove(localCar.shieldMesh);
+                const shieldGeo = new THREE.SphereGeometry(2.8, 16, 16);
+                const shieldMat = new THREE.MeshBasicMaterial({
+                    color: 0x3b82f6,
+                    transparent: true,
+                    opacity: 0.3,
+                    wireframe: true
+                });
+                localCar.shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+                localCar.mesh.add(localCar.shieldMesh);
+                createExplosionEffect(localCar.mesh.position, 0x3b82f6, 15);
+            }
+
+            updateHUDWeapon();
+        }
+
+        // Helper updates active HUD indicators
+        function updateHUDWeapon() {
+            const iconEl = document.getElementById('hud-weapon-icon');
+            const titleEl = document.getElementById('hud-weapon-title');
+            const descAmmo = document.getElementById('hud-ammo-text');
+            const ammoBar = document.getElementById('hud-ammo-bar');
+
+            if (localCar.weapon === 'laser') {
+                iconEl.innerHTML = '<i class="fa-solid fa-bolt text-red-500"></i>';
+                titleEl.innerText = "Standard Laser";
+                descAmmo.innerText = "Unlimited Base Ammo";
+                ammoBar.style.width = "100%";
+            } else if (localCar.weapon === 'gun') {
+                iconEl.innerHTML = '<i class="fa-solid fa-gun text-emerald-500"></i>';
+                titleEl.innerText = "Gatling Laser Gun";
+                descAmmo.innerText = `Rounds: ${localCar.ammo} / 45`;
+                ammoBar.style.width = (localCar.ammo / 45 * 100) + "%";
+            } else if (localCar.weapon === 'rocket') {
+                iconEl.innerHTML = '<i class="fa-solid fa-rocket text-orange-500"></i>';
+                titleEl.innerText = "Homing Rocket Core";
+                descAmmo.innerText = `Rockets: ${localCar.ammo} / 6`;
+                ammoBar.style.width = (localCar.ammo / 6 * 100) + "%";
+            } else if (localCar.weapon === 'shield') {
+                iconEl.innerHTML = '<i class="fa-solid fa-shield-halved text-blue-500"></i>';
+                titleEl.innerText = "Energy Deflector Shield";
+                descAmmo.innerText = `Shield Hits: ${localCar.ammo} / 3`;
+                ammoBar.style.width = (localCar.ammo / 3 * 100) + "%";
+            }
+        }
+
+
+        // --- BOTS AI LOGIC INTERACTION ---
+        function updateBotsAI() {
+            const now = Date.now();
+
+            activeBots.forEach(bot => {
+                if (now - bot.lastTargetUpdate > 4000) {
+                    bot.targetX = (Math.random() - 0.5) * (ARENA_SIZE * 1.5);
+                    bot.targetZ = (Math.random() - 0.5) * (ARENA_SIZE * 1.5);
+                    bot.lastTargetUpdate = now;
+                }
+
+                const dx = bot.targetX - bot.mesh.position.x;
+                const dz = bot.targetZ - bot.mesh.position.z;
+                const dist = Math.sqrt(dx*dx + dz*dz);
+
+                if (dist > 3) {
+                    const targetAngle = Math.atan2(dx, dz) + Math.PI;
+                   
+                    let diff = targetAngle - bot.mesh.rotation.y;
+                    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+                    bot.mesh.rotation.y += diff * 0.05;
+
+                    bot.mesh.position.x += -Math.sin(bot.mesh.rotation.y) * bot.speed;
+                    bot.mesh.position.z += -Math.cos(bot.mesh.rotation.y) * bot.speed;
+
+                    bot.wheels.forEach(w => {
+                        w.rotation.x += bot.speed * 1.5;
+                    });
+                }
+
+                // AI Targeting and shooting players
+                if (localCar) {
+                    const distToPlayer = bot.mesh.position.distanceTo(localCar.mesh.position);
+                    if (distToPlayer < 35 && now - bot.lastFired > 1600) {
+                        bot.lastFired = now;
+                        const targetAngle = Math.atan2(localCar.mesh.position.x - bot.mesh.position.x, localCar.mesh.position.z - bot.mesh.position.z) + Math.PI;
+                        bot.mesh.rotation.y = targetAngle;
+                       
+                        spawnProjectile(bot.mesh.position, bot.mesh.rotation.y, 0x7c3aed, false, bot.name);
+                    }
+                }
+            });
+        }
+
+
+        // --- CAMERA VIEW TRACKING ---
+        function updateCameraPosition() {
+            if (!localCar || !localCar.mesh) return;
+
+            const offset = new THREE.Vector3(0, 9.5, 14.5);
+            const dirMat = new THREE.Matrix4().makeRotationY(localCar.mesh.rotation.y);
+            offset.applyMatrix4(dirMat);
+
+            const targetCamPos = localCar.mesh.position.clone().add(offset);
+           
+            camera.position.lerp(targetCamPos, 0.08);
+            camera.lookAt(localCar.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+        }
+
+
+        // --- UPDATE HUD & LEADERBOARD STATS ---
+        function updateLeaderboardUI() {
+            const board = [];
+           
+            if (localCar) {
+                board.push({ name: localCar.name, score: killsCount, isUser: true });
+            }
+
+            activeBots.forEach(bot => {
+                board.push({ name: bot.name, score: bot.score, isUser: false });
+            });
+
+            // Sort descending
+            board.sort((a,b) => b.score - a.score);
+
+            const lbContainer = document.getElementById('hud-leaderboard');
+            lbContainer.innerHTML = '';
+
+            // Draw top 4 positions
+            board.slice(0, 4).forEach((player, index) => {
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center py-1 font-semibold ${player.isUser ? 'text-amber-600 font-extrabold' : 'text-slate-600'}`;
+               
+                let icon = '';
+                if(index === 0) icon = '<i class="fa-solid fa-crown text-amber-500 mr-1"></i> ';
+
+                row.innerHTML = `
+                    <span class="truncate max-w-[120px]">${icon}${index + 1}. ${player.name}</span>
+                    <span>${player.score} Wrecks</span>
+                `;
+                lbContainer.appendChild(row);
+            });
+        }
+
+        window.addEventListener('beforeunload', () => {
+            cleanupPlayerNetworkRecord();
+        });
+    </script>
+</body>
+</html>
